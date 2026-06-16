@@ -1,0 +1,41 @@
+# Edge Service Configuration
+
+service:
+  store_id: "store_001"
+  edge_device_id: "edge_001"
+  cloud_endpoint: "cloud-api.example.com:50051"
+  
+camera:
+  - id: "cam_001"
+    url: "rtsp://10.0.1.100:554/stream"
+    resolution: "1920x1080"
+    fps: 30
+    
+  - id: "cam_002"
+    url: "rtsp://10.0.1.101:554/stream"
+    resolution: "1920x1080"
+    fps: 30
+
+model:
+  type: "yolov8n"  # yolov8n, yolov10n, etc.
+  path: "./models/yolov8n.onnx"
+  confidence_threshold: 0.5
+  iou_threshold: 0.45
+  
+inference:
+  accelerator: "jetson"  # jetson, coral, movidius
+  device_id: 0
+  max_batch_size: 1
+  enable_fp16: true
+  
+event_aggregation:
+  occupancy_window_frames: 30
+  queue_detection_enabled: true
+  queue_roi: [[0.0, 0.7], [1.0, 0.7], [1.0, 1.0], [0.0, 1.0]]
+  occupancy_threshold: 50
+  queue_alert_threshold: 10
+
+cloud_sync:
+  interval_sec: 5
+  batch_size: 100
+  retry_attempts: 3

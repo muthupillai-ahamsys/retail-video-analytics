@@ -1,0 +1,53 @@
+name: Build Cloud API
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "cloud/**"
+      - ".github/workflows/build-cloud.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "cloud/**"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: "cloud/package-lock.json"
+
+      - name: Install dependencies
+        working-directory: cloud
+        run: npm ci
+
+      - name: Lint
+        working-directory: cloud
+        run: npm run lint
+
+      - name: Build
+        working-directory: cloud
+        run: npm run build
+
+      - name: Run tests
+        working-directory: cloud
+        run: npm test
+
+      - name: Build Docker image
+        run: |
+          docker build -f deployment/Dockerfile.cloud \
+            -t retail-video-cloud:latest .
+
+      - name: Push to Docker Hub
+        if: github.ref == 'refs/heads/main'
+        run: |
+          # TODO: Configure Docker registry credentials
+          echo "Pushing Docker image..."

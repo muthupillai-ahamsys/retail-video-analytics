@@ -1,0 +1,49 @@
+name: Build Edge Service
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "edge/**"
+      - ".github/workflows/build-edge.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "edge/**"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        accelerator: [JETSON, CORAL, MOVIDIUS]
+
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      - name: Build edge service for ${{ matrix.accelerator }}
+        run: |
+          cd edge
+          mkdir build && cd build
+          cmake .. -DACCEL_TYPE=${{ matrix.accelerator }}
+          make -j$(nproc)
+
+      - name: Build Docker image
+        run: |
+          docker build -f deployment/Dockerfile.edge \
+            --build-arg ACCEL_TYPE=${{ matrix.accelerator }} \
+            -t retail-video-edge:${{ matrix.accelerator }}-latest .
+
+      - name: Run tests
+        run: |
+          # TODO: Add unit tests
+          echo "Running edge service tests..."
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v3
+        with:
+          name: edge-service-${{ matrix.accelerator }}
+          path: edge/build/edge_service

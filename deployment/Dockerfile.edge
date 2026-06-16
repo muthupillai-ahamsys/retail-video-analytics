@@ -1,0 +1,50 @@
+# Multi-stage build for edge service
+
+# Stage 1: Builder
+FROM ubuntu:22.04 AS builder
+
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    git \
+    libopencv-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install ONNX Runtime
+RUN wget https://github.com/microsoft/onnxruntime/releases/download/v1.16.0/onnxruntime-linux-x64-1.16.0.tar.gz && \
+    tar xzf onnxruntime-linux-x64-1.16.0.tar.gz && \
+    mv onnxruntime-linux-x64-1.16.0 /opt/onnxruntime && \
+    rm onnxruntime-linux-x64-1.16.0.tar.gz
+
+# Install gRPC
+RUN apt-get update && apt-get install -y \
+    libgrpc++-dev \
+    libprotobuf-dev \
+    protobuf-compiler \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+COPY edge/ .
+
+RUN mkdir -p build && cd build && \
+    cmake .. -DACCEL_TYPE=JETSON && \
+    make -j$(nproc)
+
+# Stage 2: Runtime
+FROM ubuntu:22.04
+
+RUN apt-get update && apt-get install -y \
+    libopencv-core4.5d \
+    libopencv-imgproc4.5d \
+    libopencv-videoio4.5d \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /opt/onnxruntime /opt/onnxruntime
+COPY --from=builder /build/build/edge_service /app/edge_service
+COPY --from=builder /build/config.yaml /app/config.yaml
+
+WORKDIR /app
+ENV LD_LIBRARY_PATH=/opt/onnxruntime/lib:$LD_LIBRARY_PATH
+
+CMD ["./edge_service", "--config", "config.yaml"]
